@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Arrow Ascent</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Black+Ops+One&family=VT323&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box;touch-action:none;-webkit-tap-highlight-color:transparent;}
+  body{background:#0b0c0f;display:flex;align-items:center;justify-content:center;height:100dvh;overflow:hidden;}
+  #wrap{position:relative;width:100%;max-width:480px;height:100dvh;overflow:hidden;}
+  canvas{display:block;width:100%;height:100%;}
+
+#hud{
+position:absolute;top:0;left:0;right:0;
+display:flex;justify-content:space-between;align-items:flex-start;
+padding:10px 14px 0;pointer-events:none;z-index:10;
+}
+#game-title{font-family:‘Black Ops One’,sans-serif;font-size:1rem;color:#e8d5a0;letter-spacing:3px;text-shadow:0 0 10px #e8d5a066;}
+#height-display{font-family:‘VT323’,monospace;font-size:1.1rem;color:#60c0ff99;letter-spacing:1px;}
+
+#ammo-hud{
+position:absolute;
+top:58px;right:14px;
+display:flex;flex-direction:column;align-items:flex-end;gap:4px;
+pointer-events:none;z-index:10;
+}
+#ammo-pips{display:flex;gap:4px;}
+.pip{
+width:10px;height:18px;
+background:#e8d5a0;
+border:1px solid #0b0c0f;
+box-shadow:0 0 6px #e8d5a066;
+clip-path:polygon(50% 0,100% 30%,100% 100%,0 100%,0 30%);
+transition:opacity 0.15s;
+}
+.pip.empty{background:#e8d5a022;box-shadow:none;}
+.pip.admin{background:#c0ff60;box-shadow:0 0 8px #c0ff6099;border-color:#050810;}
+#reload-bar-wrap{
+width:80px;height:4px;background:#0e1118;
+border:1px solid #e8d5a022;border-radius:2px;overflow:hidden;
+opacity:0;transition:opacity 0.15s;
+}
+#reload-bar-wrap.active{opacity:1;}
+#reload-bar{
+height:100%;width:0%;
+background:linear-gradient(90deg,#ff8844,#e8d5a0);
+box-shadow:0 0 6px #e8d5a088;
+}
+#ammo-label{
+font-family:‘VT323’,monospace;font-size:0.7rem;
+color:#e8d5a055;letter-spacing:2px;
+}
+
+#boost-banner{
+position:absolute;top:46px;left:50%;
+transform:translateX(-50%) translateY(-10px);
+display:flex;flex-direction:column;align-items:center;gap:4px;
+pointer-events:none;z-index:10;
+opacity:0;transition:opacity 0.2s, transform 0.2s;
+}
+#boost-banner.active{opacity:1;transform:translateX(-50%) translateY(0);}
+#boost-label{
+font-family:‘Black Ops One’,sans-serif;font-size:0.85rem;
+color:#ffcc33;letter-spacing:3px;
+text-shadow:0 0 10px #ffcc33,0 0 20px #ffcc3366;
+animation:pulse 0.5s infinite alternate;
+}
+@keyframes pulse{from{opacity:0.85;}to{opacity:1;}}
+#boost-bar-wrap{
+width:140px;height:4px;background:#0e1118;
+border:1px solid #ffcc3344;border-radius:2px;overflow:hidden;
+}
+#boost-bar{
+height:100%;width:100%;
+background:linear-gradient(90deg,#ffffff,#ffcc33);
+box-shadow:0 0 8px #ffcc33;
+transition:width 0.08s linear;
+}
+
+#joystick-zone{
+position:absolute;
+bottom:28px;left:50%;transform:translateX(-50%);
+width:130px;height:130px;
+pointer-events:all;z-index:10;
+}
+#joystick-base{
+position:absolute;inset:0;border-radius:50%;
+background:radial-gradient(circle,#161a22 55%,#0e1118);
+border:2px solid #e8d5a022;
+box-shadow:0 0 30px #00000088,inset 0 0 20px #00000044;
+}
+#joystick-base::before,#joystick-base::after{
+content:’’;position:absolute;background:#e8d5a011;
+}
+#joystick-base::before{width:1px;height:100%;top:0;left:50%;transform:translateX(-50%);}
+#joystick-base::after{width:100%;height:1px;top:50%;left:0;transform:translateY(-50%);}
+#joystick-ring{
+position:absolute;top:10px;left:10px;right:10px;bottom:10px;
+border-radius:50%;border:1px dashed #e8d5a018;
+}
+#joystick-stick{
+position:absolute;width:44px;height:44px;border-radius:50%;
+background:radial-gradient(circle at 35% 30%,#e8d5a0,#a08840);
+box-shadow:0 0 18px #e8d5a088,0 3px 8px #00000099;
+top:43px;left:43px;pointer-events:none;
+display:flex;align-items:center;justify-content:center;
+}
+#stick-arrow{width:22px;height:22px;pointer-events:none;transform-origin:center;}
+#joy-label{
+position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);
+font-family:‘VT323’,monospace;font-size:0.85rem;color:#e8d5a044;letter-spacing:2px;white-space:nowrap;
+}
+
+#overlay{
+position:absolute;inset:0;background:#0b0c0fee;
+display:flex;flex-direction:column;align-items:center;justify-content:center;
+gap:14px;z-index:20;transition:opacity 0.35s;
+}
+#overlay h1{
+font-family:‘Black Ops One’,sans-serif;font-size:2.6rem;color:#e8d5a0;
+text-shadow:0 0 40px #e8d5a066;letter-spacing:5px;text-align:center;line-height:1.1;
+}
+#overlay .sub{
+font-family:‘VT323’,monospace;font-size:1.1rem;color:#c0ff6099;
+letter-spacing:2px;text-align:center;max-width:280px;line-height:1.6;
+}
+#overlay .warn{font-family:‘VT323’,monospace;font-size:0.9rem;color:#ff664466;letter-spacing:1px;text-align:center;}
+#start-btn{
+font-family:‘Black Ops One’,sans-serif;font-size:1rem;letter-spacing:3px;
+color:#0b0c0f;background:linear-gradient(135deg,#e8d5a0,#a08840);
+border:none;border-radius:4px;padding:14px 42px;cursor:pointer;
+box-shadow:0 0 30px #e8d5a044;margin-top:6px;transition:transform 0.1s;
+}
+#start-btn:active{transform:scale(0.95);}
+
+/* Admin button — tiny gear in the corner */
+#admin-btn{
+position:absolute;bottom:14px;right:14px;
+width:32px;height:32px;border-radius:50%;
+background:#0e1118;color:#e8d5a033;
+border:1px solid #e8d5a022;
+font-size:1.1rem;line-height:30px;text-align:center;
+cursor:pointer;padding:0;
+transition:color 0.15s, transform 0.3s, border-color 0.15s;
+-webkit-tap-highlight-color:transparent;
+}
+#admin-btn:hover{color:#e8d5a088;border-color:#e8d5a055;}
+#admin-btn.unlocked{
+color:#c0ff60;border-color:#c0ff6066;
+box-shadow:0 0 10px #c0ff6044;
+}
+#admin-btn.unlocked:hover{color:#c0ff60;}
+
+#admin-status{
+position:absolute;bottom:14px;left:14px;
+font-family:‘VT323’,monospace;font-size:0.75rem;
+color:#c0ff6088;letter-spacing:2px;
+opacity:0;transition:opacity 0.2s;
+pointer-events:none;
+}
+#admin-status.active{opacity:1;}
+
+/* Admin modal */
+#admin-modal{
+position:absolute;inset:0;
+background:#0b0c0fee;
+display:none;
+align-items:center;justify-content:center;
+z-index:30;
+}
+#admin-modal.open{display:flex;}
+#admin-modal-inner{
+background:#141824;
+border:1px solid #e8d5a044;
+border-radius:6px;
+padding:24px 28px;
+display:flex;flex-direction:column;gap:14px;
+min-width:260px;
+box-shadow:0 0 40px #00000099, 0 0 20px #e8d5a022;
+}
+#admin-title{
+font-family:‘Black Ops One’,sans-serif;
+font-size:0.95rem;letter-spacing:4px;
+color:#e8d5a0;text-align:center;
+text-shadow:0 0 10px #e8d5a066;
+}
+#admin-code{
+background:#0b0c0f;
+border:1px solid #e8d5a033;
+border-radius:3px;
+color:#e8d5a0;
+font-family:‘VT323’,monospace;
+font-size:1.2rem;letter-spacing:4px;
+text-align:center;
+padding:10px;outline:none;
+transition:border-color 0.15s;
+}
+#admin-code:focus{border-color:#e8d5a088;}
+#admin-code.error{border-color:#ff4422;animation:shake 0.3s;}
+@keyframes shake{
+0%,100%{transform:translateX(0);}
+25%{transform:translateX(-6px);}
+75%{transform:translateX(6px);}
+}
+#admin-error{
+font-family:‘VT323’,monospace;font-size:0.8rem;
+color:#ff4422;text-align:center;
+min-height:16px;letter-spacing:1px;
+}
+#admin-buttons{display:flex;gap:10px;justify-content:center;}
+#admin-buttons button{
+font-family:‘Black Ops One’,sans-serif;
+font-size:0.75rem;letter-spacing:2px;
+padding:8px 18px;border:none;border-radius:3px;
+cursor:pointer;
+transition:transform 0.1s;
+}
+#admin-buttons button:active{transform:scale(0.95);}
+#admin-cancel{background:#2a2a30;color:#e8d5a088;}
+#admin-submit{background:linear-gradient(135deg,#e8d5a0,#a08840);color:#0b0c0f;}
+#death-flash{
+position:absolute;inset:0;pointer-events:none;z-index:15;
+background:radial-gradient(circle,#ff220000,#ff220099);
+opacity:0;transition:opacity 0.15s;
+}
+</style>
+
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div id="hud">
+    <div id="game-title">ARROW ASCENT</div>
+    <div id="height-display">0 m</div>
+  </div>
+
+  <div id="boost-banner">
+    <div id="boost-label">⚡ BOOST ⚡</div>
+    <div id="boost-bar-wrap"><div id="boost-bar"></div></div>
+  </div>
+
+  <div id="ammo-hud">
+    <div id="ammo-pips"></div>
+    <div id="reload-bar-wrap"><div id="reload-bar"></div></div>
+    <div id="ammo-label">QUIVER</div>
+  </div>
+
+  <div id="joystick-zone">
+    <div id="joystick-base"><div id="joystick-ring"></div></div>
+    <div id="joystick-stick">
+      <svg id="stick-arrow" viewBox="0 0 22 22">
+        <line x1="11" y1="17" x2="11" y2="5" stroke="#0b0c0f" stroke-width="3" stroke-linecap="round"/>
+        <polyline points="6,10 11,4 16,10" fill="none" stroke="#0b0c0f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div id="joy-label">AIM & FIRE</div>
+  </div>
+  <div id="death-flash"></div>
+  <div id="overlay">
+    <button id="admin-btn" title="Admin">⚙</button>
+    <h1>ARROW<br>ASCENT</h1>
+    <div class="sub">Aim the joystick to fire arrows.<br>Each shot nudges you the opposite way.<br>6 arrows per quiver — 1.3s to reload.<br>Hit <span style="color:#ffcc33">gold targets</span> for boost + full reload.<br>Dodge the <span style="color:#ff4422">pistons</span>!</div>
+    <div class="warn">⚠ Fall off the bottom — back to start</div>
+    <button id="start-btn">BEGIN</button>
+    <div id="admin-status"></div>
+  </div>
+
+  <div id="admin-modal">
+    <div id="admin-modal-inner">
+      <div id="admin-title">ADMIN ACCESS</div>
+      <input type="password" id="admin-code" placeholder="PASSCODE" autocomplete="off" maxlength="12"/>
+      <div id="admin-error"></div>
+      <div id="admin-buttons">
+        <button id="admin-cancel">CANCEL</button>
+        <button id="admin-submit">UNLOCK</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+const wrap   = document.getElementById('wrap');
+
+let W, H;
+function resize(){
+  W = wrap.clientWidth;
+  H = wrap.clientHeight;
+  canvas.width  = W;
+  canvas.height = H;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ─── PHYSICS ─────────────────────────────────────────────────────
+// World: x = right (+), y = up (+) — standard math coords
+// Screen: x = right, y = DOWN — must invert y when drawing
+const GRAVITY   = 0.38;
+const ARROW_SPD = 8.5;
+const RECOIL    = 5.5;   // slightly more propulsion
+const AIR_FRIC  = 0.985;
+const GND_FRIC  = 0.80;
+const MAX_VX    = 14;
+const MAX_VY    = 16;
+const ARROW_INT = 12;    // frames between shots while firing
+
+// Boost target constants
+const BOOST_DURATION   = 300;    // 5s at 60fps
+const BOOST_COOLDOWN   = 3600;   // 60s at 60fps
+const BOOST_RECOIL_MUL = 1.6;    // recoil multiplier during boost
+const BOOST_MAXVX_MUL  = 1.35;
+const BOOST_MAXVY_MUL  = 1.35;
+
+// Ammo & reload
+const MAX_AMMO      = 6;
+const RELOAD_FRAMES = 78;   // 1.3s at 60fps
+
+// ─── PLAYER ──────────────────────────────────────────────────────
+const pl = {
+  x:0, y:0, vx:0, vy:0, w:20, h:28,
+  onGround:false, trail:[], dead:false,
+  ammo: MAX_AMMO,
+  reloading: 0,
+  boostTime: 0,
+  stun: 0,        // frames of stun remaining (can't fire during stun)
+};
+
+// ─── TARGETS (boost pickups) ─────────────────────────────────────
+// cooldown: frames until reusable (counts down from BOOST_COOLDOWN after hit)
+let targets = [];
+function tgt(wx, wy, r=22){ return {x:wx, y:wy, r, cooldown:0, hitFlash:0}; }
+
+// ─── PISTONS (wall-mounted hazards) ──────────────────────────────
+// Cycle phases: idle(90f) → warn(60f=1s) → extend(15f) → hold(30f) → retract(15f) → idle
+//   Total ~= 210f / cycle; pistons stagger each other
+// anchor: 'left' or 'right'. height = vertical size. reach = how far extends out.
+const PISTON_WARN    = 60;   // 1s warning glow before firing
+const PISTON_EXTEND  = 15;
+const PISTON_HOLD    = 30;
+const PISTON_RETRACT = 15;
+const PISTON_IDLE    = 70;
+const PISTON_CYCLE   = PISTON_WARN + PISTON_EXTEND + PISTON_HOLD + PISTON_RETRACT + PISTON_IDLE; // 190f ≈ 3.17s
+const PISTON_REACH   = 470;  // extends halfway across (world is x = -470 to 470)
+const PISTON_HEIGHT  = 70;   // vertical thickness
+const PISTON_PUSH    = 16;   // push velocity
+const STUN_FRAMES    = 30;   // 0.5s stun
+
+let pistons = [];
+function pst(wy, anchor, phaseOffset=0){
+  return { y:wy, anchor, t: phaseOffset % PISTON_CYCLE };
+}
+
+// ─── JOYSTICK ────────────────────────────────────────────────────
+// joy stores raw screen-space direction: dx = right (+), dy = down (+)
+const joy = { active:false, dx:0, dy:0, dist:0 };
+let joyTouchId = null;
+const joyZone  = document.getElementById('joystick-zone');
+const joyStick = document.getElementById('joystick-stick');
+const stickSVG = document.getElementById('stick-arrow');
+const BASE_R   = 55;
+const DEAD_ZONE = 0.15;
+
+function joyCenter(){
+  const r = joyZone.getBoundingClientRect();
+  return { x: r.left + r.width/2, y: r.top + r.height/2 };
+}
+function moveJoy(cx, cy){
+  const c     = joyCenter();
+  const dx    = cx - c.x;
+  const dy    = cy - c.y;
+  const dist  = Math.min(Math.hypot(dx,dy), BASE_R);
+  const angle = Math.atan2(dy, dx);
+  joy.dx   = Math.cos(angle);   // screen right = world right ✓
+  joy.dy   = Math.sin(angle);   // screen down  (raw, will negate when used)
+  joy.dist = dist / BASE_R;
+  joyStick.style.left = (43 + Math.cos(angle)*dist) + 'px';
+  joyStick.style.top  = (43 + Math.sin(angle)*dist) + 'px';
+  stickSVG.style.transform = `rotate(${angle*180/Math.PI+90}deg)`;
+}
+function resetJoy(){
+  joy.active=false; joy.dx=0; joy.dy=0; joy.dist=0;
+  joyStick.style.left='43px'; joyStick.style.top='43px';
+  stickSVG.style.transform='rotate(0deg)';
+}
+
+joyZone.addEventListener('touchstart',e=>{ e.preventDefault(); const t=e.changedTouches[0]; joyTouchId=t.identifier; joy.active=true; moveJoy(t.clientX,t.clientY); },{passive:false});
+joyZone.addEventListener('touchmove', e=>{ e.preventDefault(); for(const t of e.changedTouches) if(t.identifier===joyTouchId) moveJoy(t.clientX,t.clientY); },{passive:false});
+joyZone.addEventListener('touchend',  e=>{ e.preventDefault(); for(const t of e.changedTouches) if(t.identifier===joyTouchId){resetJoy();joyTouchId=null;} },{passive:false});
+let mdown=false;
+joyZone.addEventListener('mousedown',e=>{mdown=true;joy.active=true;moveJoy(e.clientX,e.clientY);});
+window.addEventListener('mousemove', e=>{if(mdown)moveJoy(e.clientX,e.clientY);});
+window.addEventListener('mouseup',   ()=>{if(mdown){mdown=false;resetJoy();}});
+
+// Keyboard — set screen-space joy (right=+x, down=+y)
+window.addEventListener('keydown',e=>{
+  const m={'ArrowLeft':'l','a':'l','ArrowRight':'r','d':'r','ArrowUp':'u','w':'u','ArrowDown':'dn','s':'dn'};
+  const k=m[e.key]; if(!k)return;
+  joy.active=true; joy.dist=1;
+  if(k==='l'){joy.dx=-1;joy.dy=0;} if(k==='r'){joy.dx=1;joy.dy=0;}
+  if(k==='u'){joy.dx=0;joy.dy=-1;} if(k==='dn'){joy.dx=0;joy.dy=1;}
+  const ang=Math.atan2(joy.dy,joy.dx);
+  stickSVG.style.transform=`rotate(${ang*180/Math.PI+90}deg)`;
+  joyStick.style.left=(43+joy.dx*BASE_R)+'px';
+  joyStick.style.top=(43+joy.dy*BASE_R)+'px';
+});
+window.addEventListener('keyup',e=>{
+  if(['ArrowLeft','a','ArrowRight','d','ArrowUp','w','ArrowDown','s'].includes(e.key)) resetJoy();
+});
+
+// ─── WORLD ───────────────────────────────────────────────────────
+let platforms=[], arrows=[], particles=[], stars=[], pathMarkers=[];
+
+// plat(cx, cy, w, h): cx/cy = center, cy = world-y of TOP SURFACE
+function plat(cx, cy, w, h=20){ return {x:cx-w/2, y:cy, w, h}; }
+function mkr(wx, wy){ return {x:wx, y:wy}; }
+
+function buildMap(){
+  // Design philosophy: every platform is a STEPPING STONE.
+  // Nothing sits directly above the path — the sky is always open for arrows.
+  // The route zigzags gently so you always have a clear shot straight down.
+  // Side walls keep you from flying off into the void.
+
+  const WALL_LEFT  = -470;
+  const WALL_RIGHT =  470;
+  const WALL_TOP   =  5300;
+  const WALL_THK   =  80;   // wall thickness
+
+  platforms = [
+    // ── Side walls (full height) ─────────────────────────────────
+    {x: WALL_LEFT - WALL_THK, y: WALL_TOP, w: WALL_THK, h: WALL_TOP + 60, isWall: true},
+    {x: WALL_RIGHT,           y: WALL_TOP, w: WALL_THK, h: WALL_TOP + 60, isWall: true},
+
+    // ── Zone 0: Wide starting ground ─────────────────────────────
+    plat(0,   -30, 1000, 60),   // big floor, top surface at y=0
+
+    // ── Zone 1: Gentle zigzag ascent ─────────────────────────────
+    plat(-140, 130,  120, 18),
+    plat(150,  260,  120, 18),
+    plat(-170, 400,  110, 18),
+    plat(180,  540,  110, 18),
+    plat(-190, 680,  100, 18),
+    plat(200,  820,  100, 18),
+    plat(-210, 960,   95, 18),
+    plat(220, 1100,   95, 18),
+
+    // ── Zone 2: Wider swings ─────────────────────────────────────
+    plat(-280,1250,   90, 18),
+    plat(290, 1400,   90, 18),
+    plat(-310,1550,   85, 18),
+    plat(320, 1700,   85, 18),
+    plat(-340,1860,   80, 18),
+    plat(350, 2020,   80, 18),
+
+    // ── Zone 3: Tighter vertical (but still zigzag) ──────────────
+    plat(-250,2180,   75, 18),
+    plat(260, 2340,   75, 18),
+    plat(-230,2500,   70, 18),
+    plat(240, 2660,   70, 18),
+    plat(-220,2820,   65, 18),
+    plat(230, 2980,   65, 18),
+
+    // ── Zone 4: Narrow precision zigzag ──────────────────────────
+    plat(-180,3140,   60, 18),
+    plat(190, 3300,   60, 18),
+    plat(-170,3460,   55, 18),
+    plat(180, 3620,   55, 18),
+    plat(-160,3780,   50, 18),
+    plat(170, 3940,   50, 18),
+
+    // ── Zone 5: Final ascent — smaller stones ────────────────────
+    plat(-130,4100,   48, 18),
+    plat(140, 4260,   48, 18),
+    plat(-110,4420,   44, 18),
+    plat(120, 4580,   44, 18),
+    plat(-90, 4740,   42, 18),
+    plat(100, 4900,   42, 18),
+
+    // ── PEAK ─────────────────────────────────────────────────────
+    plat(0,   5070,  240, 28),
+  ];
+
+  // Path markers — one per stepping stone, in order of intended route
+  pathMarkers = [
+    mkr(-140, 180),
+    mkr(150,  310),
+    mkr(-170, 450),
+    mkr(180,  590),
+    mkr(-190, 730),
+    mkr(200,  870),
+    mkr(-210, 1010),
+    mkr(220,  1150),
+    mkr(-280, 1300),
+    mkr(290,  1450),
+    mkr(-310, 1600),
+    mkr(320,  1750),
+    mkr(-340, 1910),
+    mkr(350,  2070),
+    mkr(-250, 2230),
+    mkr(260,  2390),
+    mkr(-230, 2550),
+    mkr(240,  2710),
+    mkr(-220, 2870),
+    mkr(230,  3030),
+    mkr(-180, 3190),
+    mkr(190,  3350),
+    mkr(-170, 3510),
+    mkr(180,  3670),
+    mkr(-160, 3830),
+    mkr(170,  3990),
+    mkr(-130, 4150),
+    mkr(140,  4310),
+    mkr(-110, 4470),
+    mkr(120,  4630),
+    mkr(-90,  4790),
+    mkr(100,  4950),
+    mkr(0,    5120),
+  ];
+
+  // Boost targets — positioned BETWEEN the zigzag stones so you aim offset.
+  // Small count (6 total) spread across zones to reward exploration.
+  targets = [
+    tgt(0,    350),   // early reward, easy shot from zone 1
+    tgt(0,    1320),  // between zone 1 and 2
+    tgt(0,    2250),  // mid climb
+    tgt(0,    3210),  // narrow zone entry
+    tgt(0,    4180),  // final approach
+    tgt(0,    4820),  // last boost before peak
+  ];
+
+  // Pistons — only 2 on the whole map. Offset timing so they never fire together.
+  pistons = [
+    pst(1730, 'right', 0),              // around zone 2
+    pst(3540, 'left',  PISTON_CYCLE/2), // around zone 4, staggered
+  ];
+
+  stars=[];
+  for(let i=0;i<260;i++){
+    stars.push({
+      wx:(Math.random()-0.5)*3200,
+      wy:Math.random()*5300-200,
+      r:Math.random()*1.4+0.2,
+      a:Math.random()*0.6+0.15,
+      flicker:Math.random()*Math.PI*2,
+    });
+  }
+  arrows=[]; particles=[];
+}
+
+function resetPlayer(){
+  pl.x=0; pl.y=50; pl.vx=0; pl.vy=0;
+  pl.onGround=false; pl.trail=[]; pl.dead=false;
+  pl.ammo = MAX_AMMO; pl.reloading = 0;
+  pl.boostTime = 0;
+  pl.stun = 0;
+  // Reset target cooldowns
+  for(const t of targets){ t.cooldown = 0; t.hitFlash = 0; }
+}
+
+// ─── PISTONS ─────────────────────────────────────────────────────
+// Returns { phase, ext } where ext ∈ [0,1] is how far extended (1 = full push)
+function pistonState(t){
+  if(t < PISTON_WARN)                             return { phase:'warn',    ext:0,                                              warnPct: t/PISTON_WARN };
+  if(t < PISTON_WARN+PISTON_EXTEND)               return { phase:'extend',  ext:(t-PISTON_WARN)/PISTON_EXTEND };
+  if(t < PISTON_WARN+PISTON_EXTEND+PISTON_HOLD)   return { phase:'hold',    ext:1 };
+  if(t < PISTON_WARN+PISTON_EXTEND+PISTON_HOLD+PISTON_RETRACT){
+    return { phase:'retract', ext:1 - (t-PISTON_WARN-PISTON_EXTEND-PISTON_HOLD)/PISTON_RETRACT };
+  }
+  return { phase:'idle', ext:0 };
+}
+
+// Returns piston's current bounding box in world coords, or null if not extended
+// Piston is centered vertically on p.y in world-y (up = +)
+// Returns: { x:left, y:top (world-y), w, h, state }
+function pistonBBox(p){
+  const s = pistonState(p.t);
+  if(s.ext <= 0) return null;
+  const len = PISTON_REACH * s.ext;
+  const WALL_INNER_L = -470;
+  const WALL_INNER_R =  470;
+  const topY = p.y + PISTON_HEIGHT/2;  // world-y top edge
+  if(p.anchor === 'left'){
+    return { x: WALL_INNER_L, y: topY, w: len, h: PISTON_HEIGHT, state: s };
+  } else {
+    return { x: WALL_INNER_R - len, y: topY, w: len, h: PISTON_HEIGHT, state: s };
+  }
+}
+
+// ─── AMMO HUD ────────────────────────────────────────────────────
+const ammoPipsEl = document.getElementById('ammo-pips');
+const reloadBarWrap = document.getElementById('reload-bar-wrap');
+const reloadBarEl = document.getElementById('reload-bar');
+const boostBannerEl = document.getElementById('boost-banner');
+const boostBarEl = document.getElementById('boost-bar');
+// Build initial pips
+for(let i=0;i<MAX_AMMO;i++){
+  const p = document.createElement('div');
+  p.className = 'pip';
+  ammoPipsEl.appendChild(p);
+}
+function updateAmmoHUD(){
+  const pips = ammoPipsEl.children;
+  if(adminMode){
+    // Show all pips lit with a green tint
+    for(let i=0;i<MAX_AMMO;i++){
+      pips[i].classList.remove('empty');
+      pips[i].classList.add('admin');
+    }
+    reloadBarWrap.classList.remove('active');
+    reloadBarEl.style.width = '0%';
+  } else {
+    for(let i=0;i<MAX_AMMO;i++){
+      pips[i].classList.remove('admin');
+      pips[i].classList.toggle('empty', i >= pl.ammo);
+    }
+    if(pl.reloading > 0){
+      reloadBarWrap.classList.add('active');
+      const pct = (1 - pl.reloading / RELOAD_FRAMES) * 100;
+      reloadBarEl.style.width = pct + '%';
+    } else {
+      reloadBarWrap.classList.remove('active');
+      reloadBarEl.style.width = '0%';
+    }
+  }
+  // Boost banner
+  if(pl.boostTime > 0){
+    boostBannerEl.classList.add('active');
+    boostBarEl.style.width = (pl.boostTime / BOOST_DURATION * 100) + '%';
+  } else {
+    boostBannerEl.classList.remove('active');
+  }
+}
+
+// ─── CAMERA ──────────────────────────────────────────────────────
+// cam.wx, cam.wy = world coordinates of the SCREEN CENTER
+const cam = {wx:0, wy:200};
+
+function updateCamera(){
+  const tx = pl.x + pl.w/2;
+  const ty = pl.y + pl.h/2;
+  cam.wx += (tx - cam.wx) * 0.10;
+  cam.wy += (ty - cam.wy) * 0.08;
+}
+
+// World → screen conversion (cam is screen center)
+// Screen x increases right, screen y increases DOWN (world y is UP)
+function scrX(wx){ return (wx - cam.wx) + W*0.5; }
+function scrY(wy){ return H*0.5 - (wy - cam.wy); }
+
+// ─── COLLISION ───────────────────────────────────────────────────
+function resolvePlayer(){
+  pl.onGround=false;
+  for(const p of platforms){
+    // Platform occupies y range: [p.y - p.h, p.y]  (p.y = top surface)
+    // Player occupies y range:   [pl.y, pl.y + pl.h]
+    const pTop=p.y, pBot=p.y-p.h;
+    const plTop=pl.y+pl.h, plBot=pl.y;
+    const pL=p.x, pR=p.x+p.w;
+    const plL=pl.x, plR=pl.x+pl.w;
+
+    if(plR<=pL||plL>=pR||plTop<=pBot||plBot>=pTop) continue;
+
+    const overlapTop  = plTop - pBot;  // player bottom hitting ceiling
+    const overlapBot  = pTop  - plBot; // player landing on surface
+    const overlapLeft = plR   - pL;
+    const overlapRight= pR    - plL;
+    const minO = Math.min(overlapTop,overlapBot,overlapLeft,overlapRight);
+
+    if(minO===overlapBot && pl.vy<=0){
+      // Land on top
+      pl.y=pTop; pl.vy=0; pl.onGround=true;
+    } else if(minO===overlapTop && pl.vy>0){
+      // Hit ceiling
+      pl.y=pBot-pl.h; pl.vy=0;
+    } else if(minO===overlapLeft && pl.vx>0){
+      pl.x=pL-pl.w; pl.vx*=-0.1;
+    } else if(minO===overlapRight && pl.vx<0){
+      pl.x=pR; pl.vx*=-0.1;
+    }
+  }
+}
+
+// ─── SPAWN ARROW ─────────────────────────────────────────────────
+let arrowTimer=0;
+function spawnArrow(){
+  if(!joy.active||joy.dist<DEAD_ZONE) return;
+  if(pl.stun > 0) return;         // can't fire while stunned
+  if(!adminMode){
+    if(pl.reloading > 0) return;   // can't fire while reloading
+    if(pl.ammo <= 0){               // start reload when empty
+      pl.reloading = RELOAD_FRAMES;
+      return;
+    }
+  }
+
+  const wAimX =  joy.dx;
+  const wAimY = -joy.dy;
+
+  arrows.push({
+    x: pl.x+pl.w/2, y: pl.y+pl.h/2,
+    vx: wAimX * ARROW_SPD,
+    vy: wAimY * ARROW_SPD,
+    life:140, trail:[],
+    boosted: pl.boostTime > 0,
+  });
+
+  // Recoil — boosted if player has active boost
+  const mul = pl.boostTime > 0 ? BOOST_RECOIL_MUL : 1;
+  const boost = RECOIL * joy.dist * mul;
+  const maxVX = MAX_VX * (pl.boostTime > 0 ? BOOST_MAXVX_MUL : 1);
+  const maxVY = MAX_VY * (pl.boostTime > 0 ? BOOST_MAXVY_MUL : 1);
+  pl.vx -= wAimX * boost;
+  pl.vy -= wAimY * boost;
+  pl.vx = Math.max(-maxVX, Math.min(maxVX, pl.vx));
+  pl.vy = Math.max(-maxVY, Math.min(maxVY, pl.vy));
+
+  if(!adminMode){
+    pl.ammo--;
+    if(pl.ammo <= 0) pl.reloading = RELOAD_FRAMES;
+  }
+}
+
+// ─── PARTICLES ───────────────────────────────────────────────────
+function burst(wx,wy,color,n=10){
+  for(let i=0;i<n;i++){
+    const a=Math.PI*2*i/n+Math.random()*0.5, spd=Math.random()*3+1;
+    particles.push({wx,wy,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd*0.5,life:35,max:35,r:Math.random()*3+1.5,color});
+  }
+}
+
+// ─── STATE ───────────────────────────────────────────────────────
+let running=false, frame=0, deathFlash=0, peaked=false;
+const PEAK_Y = 5060;
+
+// ─── UPDATE ──────────────────────────────────────────────────────
+function update(){
+  frame++;
+
+  // Physics
+  pl.vy -= GRAVITY;
+  pl.vx *= AIR_FRIC;
+  pl.x  += pl.vx;
+  pl.y  += pl.vy;
+  if(pl.onGround) pl.vx *= GND_FRIC;
+
+  resolvePlayer();
+
+  // Hard floor
+  if(pl.y<=0 && pl.vy<=0){ pl.y=0; pl.vy=0; pl.onGround=true; }
+
+  // Death — fell way below ground
+  if(pl.y < -300 && !pl.dead){
+    pl.dead=true; deathFlash=18;
+    setTimeout(()=>{ buildMap(); resetPlayer(); arrows=[]; particles=[]; pl.dead=false; },600);
+  }
+  if(deathFlash>0) deathFlash--;
+  document.getElementById('death-flash').style.opacity=deathFlash>0?'1':'0';
+
+  // Reload tick
+  if(pl.reloading > 0){
+    pl.reloading--;
+    if(pl.reloading === 0) pl.ammo = MAX_AMMO;
+  }
+
+  // Height HUD
+  document.getElementById('height-display').textContent=Math.max(0,Math.floor(pl.y/10))+'m';
+
+  // Ammo HUD
+  updateAmmoHUD();
+
+  // Peak
+  if(pl.y>=PEAK_Y && !peaked){
+    peaked=true;
+    burst(pl.x+pl.w/2,pl.y+pl.h/2,'#e8d5a0',30);
+    burst(pl.x+pl.w/2,pl.y+pl.h/2,'#c0ff60',20);
+  }
+
+  // Arrows
+  arrowTimer++;
+  if(arrowTimer>=ARROW_INT){ arrowTimer=0; spawnArrow(); }
+
+  for(let i=arrows.length-1;i>=0;i--){
+    const a=arrows[i];
+    a.trail.unshift({x:a.x,y:a.y});
+    if(a.trail.length>16) a.trail.pop();
+    a.x+=a.vx; a.y+=a.vy;
+    a.vy-=GRAVITY*0.35;
+    a.life--;
+    let kill=false;
+
+    // Hit boost target?
+    for(const t of targets){
+      if(t.cooldown > 0) continue;
+      const dx = a.x - t.x, dy = a.y - t.y;
+      if(dx*dx + dy*dy < t.r*t.r){
+        // Activate boost + reload quiver fully
+        pl.boostTime = BOOST_DURATION;
+        pl.ammo = MAX_AMMO;
+        pl.reloading = 0;
+        t.cooldown = BOOST_COOLDOWN;
+        t.hitFlash = 30;
+        burst(t.x, t.y, '#ffcc33', 20);
+        burst(t.x, t.y, '#ffffff', 10);
+        kill = true;
+        break;
+      }
+    }
+    if(kill){ arrows.splice(i,1); continue; }
+
+    for(const p of platforms){
+      if(a.x>p.x&&a.x<p.x+p.w&&a.y>p.y-p.h&&a.y<p.y){
+        burst(a.x,a.y,'#e8d5a055',5); kill=true; break;
+      }
+    }
+    if(kill||a.life<=0) arrows.splice(i,1);
+  }
+
+  // Tick target cooldowns and hit flashes
+  for(const t of targets){
+    if(t.cooldown > 0) t.cooldown--;
+    if(t.hitFlash > 0) t.hitFlash--;
+  }
+
+  // Tick boost timer
+  if(pl.boostTime > 0) pl.boostTime--;
+
+  // Tick stun
+  if(pl.stun > 0) pl.stun--;
+
+  // Tick pistons and check collision
+  for(const p of pistons){
+    p.t = (p.t + 1) % PISTON_CYCLE;
+    const bb = pistonBBox(p);
+    if(!bb) continue;
+    // Piston bbox in world: y represents center; rectangle is (y - h/2) to (y + h/2)
+    // Using world-y (up=+): piston top = bb.y - (bb.h/2? no, bb.y is center)
+    // Actually bb.y here is the *top* in world-y convention. Let me recompute.
+    // Reinterpret: bb.y = top edge (world-y), bb.h = height, so bottom = bb.y - bb.h
+    const pTop = bb.y;
+    const pBot = bb.y - bb.h;
+    const pL = bb.x;
+    const pR = bb.x + bb.w;
+    // Player box: x..x+w, y..y+h  (pl.y = bottom edge, world y up)
+    const plL = pl.x, plR = pl.x + pl.w;
+    const plBot = pl.y, plTop = pl.y + pl.h;
+
+    if(plR > pL && plL < pR && plTop > pBot && plBot < pTop){
+      // Collision! Push player and stun.
+      if(pl.stun === 0){ // only apply push once per piston cycle
+        const pushDir = p.anchor === 'left' ? 1 : -1;  // left piston pushes right, right piston pushes left
+        pl.vx = pushDir * PISTON_PUSH;
+        pl.vy = Math.max(pl.vy, 4);  // slight upward kick
+        pl.stun = STUN_FRAMES;
+        deathFlash = 6;  // brief red flash
+        burst(pl.x + pl.w/2, pl.y + pl.h/2, '#ff4444', 14);
+      }
+    }
+  }
+
+  // Player trail
+  pl.trail.unshift({x:pl.x,y:pl.y});
+  if(pl.trail.length>16) pl.trail.pop();
+
+  // Particles (world-space, vy in world-y up)
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i];
+    p.wx+=p.vx; p.wy+=p.vy; p.vy-=0.06; p.life--;
+    if(p.life<=0) particles.splice(i,1);
+  }
+}
+
+// ─── DRAW ─────────────────────────────────────────────────────────
+function draw(){
+  // Background sky shifts darker/bluer as altitude rises
+  const alt=Math.min(1,cam.wy/4800);
+  ctx.fillStyle=`rgb(${Math.floor(11+alt*8)},${Math.floor(12+alt*5)},${Math.floor(15+alt*55)})`;
+  ctx.fillRect(0,0,W,H);
+
+  // Stars (parallax layer 0.35)
+  const PAR=0.35;
+  for(const s of stars){
+    const psx=(s.wx-cam.wx*(1-PAR))+W/2;
+    const psy=H/2-(s.wy-cam.wy*(1-PAR));
+    if(psx<-4||psx>W+4||psy<-4||psy>H+4) continue;
+    const fl=Math.sin(frame*0.04+s.flicker)*0.25+0.75;
+    ctx.globalAlpha=s.a*fl;
+    ctx.fillStyle='#c8d8ff';
+    ctx.beginPath(); ctx.arc(psx,psy,s.r,0,Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+
+  // ── Path markers (arrows pointing to next stone) ───────────
+  for(let i=0;i<pathMarkers.length;i++){
+    const m=pathMarkers[i];
+    const msx=scrX(m.x), msy=scrY(m.y);
+    if(msx<-40||msx>W+40||msy<-40||msy>H+40) continue;
+    // Hide markers the player has clearly passed
+    if(pl.y > m.y+100) continue;
+
+    // Figure out direction to next marker (or straight up if last)
+    let angle = -Math.PI/2; // default: point up on screen
+    if(i < pathMarkers.length-1){
+      const n = pathMarkers[i+1];
+      const dx = n.x - m.x;
+      const dy = n.y - m.y;      // world-y, up = +
+      angle = Math.atan2(-dy, dx); // screen-space: invert dy
+    }
+
+    const pulse = Math.sin(frame*0.06 + i*0.45)*0.3 + 0.7;
+    const dist  = Math.hypot(pl.x+pl.w/2 - m.x, pl.y+pl.h/2 - m.y);
+    const near  = dist < 220;
+    const size  = near ? 11 : 8;
+
+    ctx.save();
+    ctx.translate(msx, msy);
+    ctx.rotate(angle);
+    ctx.globalAlpha = (near ? 0.9 : 0.45) * pulse;
+    ctx.shadowColor = '#c0ff60';
+    ctx.shadowBlur  = near ? 12 : 6;
+
+    // Arrow shape
+    ctx.fillStyle = '#c0ff60';
+    ctx.beginPath();
+    ctx.moveTo( size,        0);
+    ctx.lineTo(-size*0.5,   -size*0.7);
+    ctx.lineTo(-size*0.2,    0);
+    ctx.lineTo(-size*0.5,    size*0.7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.restore();
+
+    // Thin dashed line toward next marker
+    if(i < pathMarkers.length-1){
+      const n = pathMarkers[i+1];
+      if(pl.y <= n.y+100){
+        const nsx=scrX(n.x), nsy=scrY(n.y);
+        ctx.globalAlpha = 0.08 * pulse;
+        ctx.strokeStyle = '#c0ff60';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4,9]);
+        ctx.beginPath(); ctx.moveTo(msx,msy); ctx.lineTo(nsx,nsy); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+  }
+  ctx.globalAlpha=1; ctx.shadowBlur=0;
+
+  // ── Boost targets ────────────────────────────────────────────
+  for(const t of targets){
+    const tsx=scrX(t.x), tsy=scrY(t.y);
+    if(tsx<-60||tsx>W+60||tsy<-60||tsy>H+60) continue;
+
+    const ready    = t.cooldown <= 0;
+    const cdPct    = t.cooldown / BOOST_COOLDOWN; // 1 = fully grayed, 0 = ready
+    // Compute gray-fill: when hit, fills gray from top down, empties back to gold
+    // cdPct goes from 1 (just hit) down to 0 (ready)
+
+    // Outer halo
+    const haloSize = ready ? (Math.sin(frame*0.07)*4+20) : 14;
+    const halo = ctx.createRadialGradient(tsx,tsy,0, tsx,tsy, t.r+haloSize);
+    if(ready){
+      halo.addColorStop(0,'#ffcc3388');
+      halo.addColorStop(1,'#ffcc3300');
+    } else {
+      halo.addColorStop(0,'#55555533');
+      halo.addColorStop(1,'#55555500');
+    }
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(tsx, tsy, t.r+haloSize, 0, Math.PI*2);
+    ctx.fill();
+
+    // Main body — golden when ready, gets slowly filled with gray while cooling down
+    // Draw full gold circle first
+    ctx.fillStyle = ready ? '#ffcc33' : '#2a2620';
+    ctx.beginPath(); ctx.arc(tsx,tsy,t.r,0,Math.PI*2); ctx.fill();
+
+    if(ready){
+      // Concentric ring like a target
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(tsx,tsy,t.r*0.6,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#ffcc33';
+      ctx.beginPath(); ctx.arc(tsx,tsy,t.r*0.3,0,Math.PI*2); ctx.fill();
+
+      // Crosshair ticks
+      ctx.strokeStyle = '#ffffff88';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(tsx - t.r - 5, tsy); ctx.lineTo(tsx - t.r + 2, tsy);
+      ctx.moveTo(tsx + t.r - 2, tsy); ctx.lineTo(tsx + t.r + 5, tsy);
+      ctx.moveTo(tsx, tsy - t.r - 5); ctx.lineTo(tsx, tsy - t.r + 2);
+      ctx.moveTo(tsx, tsy + t.r - 2); ctx.lineTo(tsx, tsy + t.r + 5);
+      ctx.stroke();
+    } else {
+      // Draw cooling progress — a pie slice that shrinks as target refills with gold from bottom
+      // Use a clipping arc that reveals gold as cooldown completes
+      // cdPct=1 means fully gray (no gold), cdPct=0 means fully gold
+      // We'll fill gold from the bottom up as cooldown decreases
+      const goldFillHeight = t.r * 2 * (1 - cdPct); // from bottom
+      ctx.save();
+      ctx.beginPath(); ctx.arc(tsx,tsy,t.r,0,Math.PI*2); ctx.clip();
+      // Paint gold in the bottom region
+      ctx.fillStyle = '#ffcc33';
+      ctx.fillRect(tsx - t.r, tsy + t.r - goldFillHeight, t.r*2, goldFillHeight);
+      ctx.restore();
+
+      // Outline ring showing cooldown sweep (radial progress)
+      ctx.strokeStyle = '#ffcc3366';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(tsx, tsy, t.r + 3, -Math.PI/2, -Math.PI/2 + (1 - cdPct)*Math.PI*2);
+      ctx.stroke();
+
+      // Border
+      ctx.strokeStyle = '#55555588';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(tsx,tsy,t.r,0,Math.PI*2); ctx.stroke();
+
+      // Countdown text inside (seconds remaining)
+      const secsLeft = Math.ceil(t.cooldown / 60);
+      ctx.font = 'bold 11px "VT323", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffcc33aa';
+      ctx.fillText(secsLeft + 's', tsx, tsy);
+    }
+
+    // Hit flash ring
+    if(t.hitFlash > 0){
+      const a = t.hitFlash / 30;
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(tsx, tsy, t.r + (30 - t.hitFlash)*1.5, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // "BOOST" label floating above when ready
+    if(ready){
+      ctx.font = 'bold 9px "Black Ops One", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffcc33cc';
+      ctx.shadowColor = '#ffcc33';
+      ctx.shadowBlur = 8;
+      ctx.fillText('BOOST', tsx, tsy - t.r - 10);
+      ctx.shadowBlur = 0;
+    }
+  }
+  ctx.textBaseline = 'alphabetic';
+
+  // ── Platforms / Walls ────────────────────────────────────────
+  for(const p of platforms){
+    const psx=scrX(p.x), psy=scrY(p.y);   // screen: top-left x, top surface y
+    const pw=p.w, ph=p.h;
+    if(psx>W+20||psx+pw<-20||psy>H+20||psy+ph<-20) continue;
+
+    if(p.isWall){
+      // Wall: dark slab with inward edge glow
+      const isLeftWall = p.x < 0;
+      const wg = ctx.createLinearGradient(psx, 0, psx + pw, 0);
+      if(isLeftWall){
+        wg.addColorStop(0, '#05070c');
+        wg.addColorStop(0.7,'#0f1524');
+        wg.addColorStop(1,  '#1c2740');
+      } else {
+        wg.addColorStop(0, '#1c2740');
+        wg.addColorStop(0.3,'#0f1524');
+        wg.addColorStop(1,  '#05070c');
+      }
+      ctx.fillStyle = wg;
+      ctx.fillRect(psx, psy, pw, ph);
+
+      // Inner edge highlight
+      ctx.fillStyle = '#3a5a99';
+      ctx.fillRect(isLeftWall ? psx + pw - 2 : psx, psy, 2, ph);
+
+      // Vertical seam lines (brickwork)
+      ctx.strokeStyle = '#00000055';
+      ctx.lineWidth = 1;
+      for(let by = psy + 40; by < psy + ph; by += 60){
+        ctx.beginPath();
+        ctx.moveTo(psx, by);
+        ctx.lineTo(psx + pw, by);
+        ctx.stroke();
+      }
+      continue;
+    }
+
+    // Regular stepping stone
+    const grad=ctx.createLinearGradient(psx,psy,psx,psy+ph);
+    grad.addColorStop(0,'#253450'); grad.addColorStop(1,'#101828');
+    ctx.fillStyle=grad;
+    ctx.fillRect(psx,psy,pw,ph);
+
+    // Top highlight
+    ctx.fillStyle='#3a5a99';
+    ctx.fillRect(psx,psy,pw,3);
+
+    // Stone seams
+    ctx.strokeStyle='#0a1020'; ctx.lineWidth=1;
+    for(let bx=psx;bx<psx+pw;bx+=30){
+      ctx.globalAlpha=0.28;
+      ctx.beginPath(); ctx.moveTo(bx,psy+3); ctx.lineTo(bx,psy+ph); ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+
+    // Drop shadow
+    ctx.fillStyle='#00000033';
+    ctx.fillRect(psx+2,psy+ph,pw-2,4);
+  }
+
+  // Peak glow label
+  {
+    const pk=platforms[platforms.length-1];
+    const pcx=scrX(pk.x+pk.w/2), pcy=scrY(pk.y);
+    if(pcx>-140&&pcx<W+140&&pcy>-80&&pcy<H+80){
+      const gw=ctx.createRadialGradient(pcx,pcy,0,pcx,pcy,140);
+      gw.addColorStop(0,'#e8d5a044'); gw.addColorStop(1,'transparent');
+      ctx.fillStyle=gw; ctx.fillRect(pcx-150,pcy-80,300,130);
+      ctx.font='13px "Black Ops One",sans-serif';
+      ctx.textAlign='center'; ctx.fillStyle='#e8d5a0cc';
+      ctx.shadowColor='#e8d5a0'; ctx.shadowBlur=14;
+      ctx.fillText('⭐  P E A K  ⭐',pcx,pcy-18);
+      ctx.shadowBlur=0;
+    }
+  }
+
+  // ── Pistons ──────────────────────────────────────────────────
+  for(const p of pistons){
+    const s = pistonState(p.t);
+    const isLeft = p.anchor === 'left';
+    const WALL_INNER_L = -470;
+    const WALL_INNER_R =  470;
+    const anchorX = isLeft ? WALL_INNER_L : WALL_INNER_R;
+
+    // Piston y in screen — top & bottom
+    const wTop = p.y + PISTON_HEIGHT/2;  // world-y top
+    const wBot = p.y - PISTON_HEIGHT/2;  // world-y bottom
+    const sTop = scrY(wTop);
+    const sBot = scrY(wBot);
+    const sh   = sBot - sTop;
+
+    // Cull offscreen
+    if(sTop > H + 40 || sBot < -40) continue;
+
+    // Base housing on the wall — always visible
+    const baseW = 28;
+    const baseX = isLeft ? scrX(anchorX) : scrX(anchorX) - baseW;
+    ctx.fillStyle = '#2a1a1a';
+    ctx.fillRect(baseX, sTop - 4, baseW, sh + 8);
+    // Housing rivets
+    ctx.fillStyle = '#1a0a0a';
+    ctx.fillRect(baseX + 3, sTop - 2, baseW - 6, 3);
+    ctx.fillRect(baseX + 3, sBot - 2, baseW - 6, 3);
+
+    // Warning signal BEFORE firing
+    if(s.phase === 'warn'){
+      const pulse = Math.sin(frame * 0.6) * 0.5 + 0.5;
+      const warnAlpha = 0.25 + 0.6 * pulse * (s.warnPct);
+
+      // Red danger stripe projected across the piston's path
+      const dangerX = isLeft ? scrX(anchorX) : scrX(anchorX - PISTON_REACH);
+      const dangerW = Math.abs(scrX(anchorX + (isLeft ? PISTON_REACH : -PISTON_REACH)) - scrX(anchorX));
+
+      ctx.globalAlpha = warnAlpha * 0.5;
+      ctx.fillStyle = '#ff3322';
+      ctx.fillRect(dangerX, sTop + 2, dangerW, sh - 4);
+
+      // Diagonal hazard stripes
+      ctx.globalAlpha = warnAlpha * 0.9;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(dangerX, sTop + 2, dangerW, sh - 4);
+      ctx.clip();
+      ctx.strokeStyle = '#ffcc00';
+      ctx.lineWidth = 6;
+      const offset = (frame * 0.5) % 20;
+      for(let x = dangerX - sh; x < dangerX + dangerW + sh; x += 20){
+        ctx.beginPath();
+        ctx.moveTo(x + offset, sTop);
+        ctx.lineTo(x + offset + sh, sBot);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.globalAlpha = 1;
+
+      // Pulsing arrow on the wall pointing toward the danger
+      const arrSize = 10 + pulse * 4;
+      const arrX = isLeft ? scrX(anchorX) + 12 : scrX(anchorX) - 12;
+      const arrY = (sTop + sBot) / 2;
+      ctx.globalAlpha = 0.6 + pulse * 0.4;
+      ctx.fillStyle = '#ff3322';
+      ctx.shadowColor = '#ff3322';
+      ctx.shadowBlur = 12 * pulse;
+      ctx.beginPath();
+      if(isLeft){
+        ctx.moveTo(arrX + arrSize, arrY);
+        ctx.lineTo(arrX, arrY - arrSize * 0.7);
+        ctx.lineTo(arrX, arrY + arrSize * 0.7);
+      } else {
+        ctx.moveTo(arrX - arrSize, arrY);
+        ctx.lineTo(arrX, arrY - arrSize * 0.7);
+        ctx.lineTo(arrX, arrY + arrSize * 0.7);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+    }
+
+    // The piston rod (when extending/held/retracting)
+    if(s.ext > 0){
+      const len = PISTON_REACH * s.ext;
+      const bx = isLeft ? scrX(anchorX) : scrX(anchorX - len);
+      const bw = Math.abs(scrX(anchorX + (isLeft ? len : -len)) - scrX(anchorX));
+
+      // Rod body
+      const rodGrad = ctx.createLinearGradient(0, sTop, 0, sBot);
+      rodGrad.addColorStop(0, '#5a4030');
+      rodGrad.addColorStop(0.5,'#8a6040');
+      rodGrad.addColorStop(1, '#3a2010');
+      ctx.fillStyle = rodGrad;
+      ctx.fillRect(bx, sTop, bw, sh);
+
+      // Top edge highlight
+      ctx.fillStyle = '#c89060';
+      ctx.fillRect(bx, sTop, bw, 3);
+      // Bottom shadow
+      ctx.fillStyle = '#1a0a00';
+      ctx.fillRect(bx, sBot - 3, bw, 3);
+
+      // Front plate (the hammer head)
+      const plateX = isLeft ? bx + bw - 10 : bx;
+      ctx.fillStyle = '#aa3322';
+      ctx.fillRect(plateX, sTop - 2, 10, sh + 4);
+      // Plate highlight
+      ctx.fillStyle = '#ff6644';
+      ctx.fillRect(plateX, sTop - 2, 2, sh + 4);
+
+      // Spikes on the front plate
+      ctx.fillStyle = '#ffcc33';
+      for(let sy_i = sTop + 6; sy_i < sBot - 6; sy_i += 10){
+        ctx.beginPath();
+        if(isLeft){
+          ctx.moveTo(plateX + 10, sy_i);
+          ctx.lineTo(plateX + 14, sy_i + 3);
+          ctx.lineTo(plateX + 10, sy_i + 6);
+        } else {
+          ctx.moveTo(plateX, sy_i);
+          ctx.lineTo(plateX - 4, sy_i + 3);
+          ctx.lineTo(plateX, sy_i + 6);
+        }
+        ctx.fill();
+      }
+
+      // Motion blur trail on fast extend
+      if(s.phase === 'extend'){
+        ctx.globalAlpha = 0.3;
+        ctx.fillStyle = '#ff6644';
+        ctx.fillRect(bx, sTop + sh/2 - 2, bw, 4);
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  // ── Arrows ───────────────────────────────────────────────────
+  for(const a of arrows){
+    const asx=scrX(a.x), asy=scrY(a.y);
+    if(asx<-30||asx>W+30||asy<-30||asy>H+30) continue;
+    const alpha=Math.min(1, a.life/60);
+    for(let i=0;i<a.trail.length;i++){
+      const t=a.trail[i];
+      ctx.globalAlpha=(1-i/a.trail.length)*0.5*alpha;
+      ctx.fillStyle='#e8d5a0';
+      ctx.beginPath(); ctx.arc(scrX(t.x),scrY(t.y),2.2-i*0.14,0,Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha=alpha;
+    ctx.shadowColor='#e8d5a0'; ctx.shadowBlur=8;
+    // angle: vx is world-x (screen right = positive ✓), vy is world-y (screen UP = positive, so negate for atan2)
+    const ang=Math.atan2(-a.vy, a.vx);
+    ctx.save(); ctx.translate(asx,asy); ctx.rotate(ang);
+    ctx.strokeStyle='#e8d5a0'; ctx.lineWidth=2.5; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(-12,0); ctx.lineTo(6,0); ctx.stroke();
+    ctx.fillStyle='#fff';
+    ctx.beginPath(); ctx.moveTo(6,0); ctx.lineTo(2,-3.5); ctx.lineTo(2,3.5); ctx.fill();
+    ctx.restore();
+    ctx.globalAlpha=1; ctx.shadowBlur=0;
+  }
+
+  // ── Particles ─────────────────────────────────────────────────
+  for(const p of particles){
+    const a=p.life/p.max;
+    ctx.globalAlpha=a; ctx.fillStyle=p.color;
+    ctx.shadowColor=p.color; ctx.shadowBlur=5;
+    ctx.beginPath(); ctx.arc(scrX(p.wx),scrY(p.wy),p.r*a,0,Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha=1; ctx.shadowBlur=0;
+
+  // ── Player trail ──────────────────────────────────────────────
+  const spd=Math.hypot(pl.vx,pl.vy);
+  if(spd>3){
+    for(let i=1;i<pl.trail.length;i++){
+      const tp=pl.trail[i];
+      ctx.globalAlpha=(1-i/pl.trail.length)*0.18;
+      ctx.fillStyle='#60c0ff';
+      // trail top-left screen position
+      ctx.fillRect(scrX(tp.x), scrY(tp.y+pl.h), pl.w, pl.h);
+    }
+    ctx.globalAlpha=1;
+  }
+
+  // ── Player ───────────────────────────────────────────────────
+  if(!pl.dead){
+    // Player top-left in screen: scrX(pl.x), scrY(pl.y+pl.h)
+    // (pl.y is world bottom of player; pl.y+pl.h is world top)
+    const px=scrX(pl.x);
+    const py=scrY(pl.y+pl.h);  // world top → screen y
+    const pcx = px + pl.w/2, pcy = py + pl.h/2;
+
+    // Boost aura (pulsing golden glow when boost active)
+    if(pl.boostTime > 0){
+      const bPulse = Math.sin(frame*0.25)*0.3 + 0.7;
+      const bFade = Math.min(1, pl.boostTime / 60); // fade out in last second
+      const auraR = 32 + Math.sin(frame*0.18)*3;
+      const aura = ctx.createRadialGradient(pcx,pcy,0, pcx,pcy,auraR);
+      aura.addColorStop(0, `rgba(255,204,51,${0.5*bPulse*bFade})`);
+      aura.addColorStop(1, 'rgba(255,204,51,0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath(); ctx.arc(pcx,pcy,auraR,0,Math.PI*2); ctx.fill();
+
+      // Swirling sparks around player
+      for(let k=0;k<3;k++){
+        const sa = frame*0.06 + k*Math.PI*2/3;
+        const sr = 22 + Math.sin(frame*0.1+k)*3;
+        const sxp = pcx + Math.cos(sa)*sr;
+        const syp = pcy + Math.sin(sa)*sr;
+        ctx.globalAlpha = 0.8*bFade;
+        ctx.fillStyle = '#ffcc33';
+        ctx.shadowColor = '#ffcc33'; ctx.shadowBlur = 8;
+        ctx.beginPath(); ctx.arc(sxp,syp,2,0,Math.PI*2); ctx.fill();
+        ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+      }
+    }
+
+    // Stun indicator: spinning stars above head
+    if(pl.stun > 0){
+      const stunA = pl.stun / STUN_FRAMES;
+      for(let k=0;k<3;k++){
+        const sa = frame*0.25 + k*Math.PI*2/3;
+        const sxs = pcx + Math.cos(sa)*14;
+        const sys = py - 8 + Math.sin(sa*2)*3;
+        ctx.globalAlpha = stunA;
+        ctx.fillStyle = '#ffee66';
+        ctx.shadowColor = '#ffee66';
+        ctx.shadowBlur = 6;
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('✦', sxs, sys);
+      }
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+    }
+
+    if(pl.boostTime > 0){ ctx.shadowColor='#ffcc33'; ctx.shadowBlur=14; }
+    else if(spd>4){ ctx.shadowColor='#60c0ff'; ctx.shadowBlur=12*Math.min(1,spd/MAX_VX); }
+
+    // Body
+    ctx.fillStyle='#1a5a9f';
+    ctx.fillRect(px+3,py+8,pl.w-6,pl.h-8);
+    // Head
+    ctx.fillStyle='#c8956a';
+    ctx.fillRect(px+4,py,pl.w-8,14);
+    // Helmet
+    ctx.fillStyle='#1e2e58';
+    ctx.fillRect(px+3,py-3,pl.w-6,6);
+    // Eye
+    const facing=pl.vx>=0?1:-1;
+    ctx.fillStyle='#0b0c0f';
+    ctx.fillRect(px+(facing>0?pl.w-10:3),py+3,4,4);
+    // Scarf
+    ctx.fillStyle='#c0ff60';
+    ctx.fillRect(px+3,py+12,pl.w-6,3);
+    // Legs
+    const legB=pl.onGround?Math.sin(frame*0.25*Math.abs(pl.vx))*4:0;
+    ctx.fillStyle='#0d2a4a';
+    ctx.fillRect(px+3,   py+pl.h-10+legB, 8,10-legB);
+    ctx.fillRect(px+pl.w-11,py+pl.h-10-legB,8,10+legB);
+    // Bow
+    ctx.strokeStyle='#8a6030'; ctx.lineWidth=2.5; ctx.shadowBlur=0;
+    ctx.beginPath();
+    ctx.arc(px+(facing>0?pl.w:0),py+pl.h/2,11,-Math.PI*0.45,Math.PI*0.45,facing<0);
+    ctx.stroke();
+
+    ctx.shadowBlur=0;
+
+    // Aim guide (world-space direction from joystick)
+    if(joy.active&&joy.dist>DEAD_ZONE){
+      const wAimX=joy.dx, wAimY=-joy.dy;  // world direction
+      const ex=scrX(pl.x+pl.w/2+wAimX*80);
+      const ey=scrY(pl.y+pl.h/2+wAimY*80);
+      ctx.globalAlpha=0.28;
+      ctx.strokeStyle='#e8d5a0'; ctx.lineWidth=1.5;
+      ctx.setLineDash([4,9]);
+      ctx.beginPath();
+      ctx.moveTo(scrX(pl.x+pl.w/2),scrY(pl.y+pl.h/2));
+      ctx.lineTo(ex,ey);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha=1;
+    }
+  }
+
+  // Vignette
+  const vg=ctx.createRadialGradient(W/2,H/2,H*0.28,W/2,H/2,H*0.82);
+  vg.addColorStop(0,'transparent'); vg.addColorStop(1,'#0b0c0f77');
+  ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+
+  // Win screen
+  if(peaked){
+    ctx.fillStyle='#0b0c0faa'; ctx.fillRect(0,0,W,H);
+    ctx.font='bold 26px "Black Ops One",sans-serif';
+    ctx.fillStyle='#e8d5a0'; ctx.textAlign='center';
+    ctx.shadowColor='#e8d5a0'; ctx.shadowBlur=24;
+    ctx.fillText('PEAK REACHED!',W/2,H/2-18);
+    ctx.shadowBlur=0;
+    ctx.font='15px "VT323",monospace';
+    ctx.fillStyle='#ffffff88';
+    ctx.fillText('Tap joystick to restart',W/2,H/2+22);
+  }
+}
+
+// Restart after peak
+function tryRestart(){ if(peaked){ peaked=false; resetPlayer(); buildMap(); arrows=[]; particles=[]; } }
+joyZone.addEventListener('touchstart',tryRestart,{passive:true,capture:true});
+joyZone.addEventListener('mousedown', tryRestart,{capture:true});
+
+// ─── LOOP ─────────────────────────────────────────────────────────
+function loop(){
+  if(running){ updateCamera(); update(); draw(); }
+  requestAnimationFrame(loop);
+}
+
+// ─── ADMIN MODE ──────────────────────────────────────────────────
+let adminMode = false;
+const ADMIN_PASSCODE = 'Az31';
+
+const adminBtn    = document.getElementById('admin-btn');
+const adminModal  = document.getElementById('admin-modal');
+const adminCode   = document.getElementById('admin-code');
+const adminError  = document.getElementById('admin-error');
+const adminCancel = document.getElementById('admin-cancel');
+const adminSubmit = document.getElementById('admin-submit');
+const adminStatus = document.getElementById('admin-status');
+
+function openAdminModal(){
+  adminCode.value = '';
+  adminError.textContent = '';
+  adminCode.classList.remove('error');
+  adminModal.classList.add('open');
+  setTimeout(()=>adminCode.focus(), 50);
+}
+function closeAdminModal(){
+  adminModal.classList.remove('open');
+}
+function trySubmit(){
+  if(adminCode.value === ADMIN_PASSCODE){
+    adminMode = true;
+    adminBtn.classList.add('unlocked');
+    adminBtn.textContent = '∞';
+    adminBtn.title = 'Admin mode active';
+    adminStatus.classList.add('active');
+    adminStatus.textContent = '∞ ADMIN MODE';
+    closeAdminModal();
+  } else {
+    adminError.textContent = 'ACCESS DENIED';
+    adminCode.classList.add('error');
+    setTimeout(()=>adminCode.classList.remove('error'), 300);
+    adminCode.value = '';
+  }
+}
+
+adminBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  if(adminMode){
+    // Toggle off
+    adminMode = false;
+    adminBtn.classList.remove('unlocked');
+    adminBtn.textContent = '⚙';
+    adminBtn.title = 'Admin';
+    adminStatus.classList.remove('active');
+  } else {
+    openAdminModal();
+  }
+});
+adminCancel.addEventListener('click', closeAdminModal);
+adminSubmit.addEventListener('click', trySubmit);
+adminCode.addEventListener('keydown', e => {
+  if(e.key === 'Enter') trySubmit();
+  if(e.key === 'Escape') closeAdminModal();
+});
+
+document.getElementById('start-btn').addEventListener('click',()=>{
+  const ov=document.getElementById('overlay');
+  ov.style.opacity='0'; ov.style.pointerEvents='none';
+  setTimeout(()=>ov.style.display='none',350);
+  buildMap(); resetPlayer(); updateAmmoHUD(); running=true;
+});
+
+loop();
+</script>
+
+</body>
+</html>
